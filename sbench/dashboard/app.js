@@ -10,13 +10,14 @@ function renderMeth() {
     ${row('qsamruk.kz — Самрук-Қазына', '<span class="pill p-ok">работает</span>', `Вакансии с вилками (${(cnt['qsamruk.kz'] || 0).toLocaleString('ru-RU')} в базе); квазигосударственный сектор, много рабочих профессий`, 'Открытый список вакансий (robots.txt разрешает)')}
     ${row('hh.kz — официальный API', '<span class="pill p-mid">нужен токен</span>', 'Вакансии всех отраслей с вилками и описанием (льготы)', 'Бесплатный токен приложения на dev.hh.ru; парсинг сайта условиями hh запрещён')}
     ${row('enbek.kz / hr.enbek.kz', '<span class="pill p-mid">только CSV</span>', 'Вакансии биржи труда', 'Поиск закрыт для ботов в robots.txt — импорт CSV (<code>import-csv</code>)')}
+    ${row('Пул участников (обмен работодателей)', POOL_ON ? '<span class="pill p-ok">подключён</span>' : '<span class="pill p-mid">не подключён</span>', 'Оклады и вилки, которые организации сами загрузили на платформу; публикуются только ячейки от ≥ ' + (DATA.pool ? DATA.pool.min_orgs : 5) + ' организаций, без названий и кодов', 'Команда <code>build --pool</code> (данные собирает платформа <code>serve</code>)')}
     ${row('Обзоры PwC / EY / WTW, свои данные', '<span class="pill p-ok">импорт</span>', 'Любые срезы в CSV', 'Команда <code>import-csv</code>')}</tbody></table></div></div>
     <div class="grid g2"><div class="card"><h3 style="margin-top:0">Как считаются показатели</h3><ul style="line-height:1.7;padding-left:18px;margin:0">
       <li><b>Вакансии.</b> Единица — вакансия с вилкой. Базовая точка — середина вилки; если задана одна граница — она. Медиана и квартили — по этим точкам (линейная интерполяция, как PERCENTILE.INC в Excel). Min/Max — границы вилок.</li>
       <li><b>Gross/net.</b> Суммы приводятся к gross/мес. «На руки» пересчитывается точной обратной формулой ОПВ/ВОСМС/ИПН; валюты — по курсам из config.json.</li>
       <li><b>Минимальная выборка</b> — n &lt; ${MIN} показывается как «н/д».</li>
       <li><b>Официальная статистика</b> — средняя начисленная зарплата с премиями и доплатами; отдельные профессии за апрель, макро-ряды — квартальные. Значения по профессиям в разрезе отрасли учитывают верхний уровень отрасли (без подотраслей).</li>
-      <li><b>Рыночная точка</b> — медиана вакансий (n ≥ ${MIN}), иначе официальная средняя. Вакансии и официальная статистика различаются по определению: предложения vs факт.</li>
+      <li><b>Рыночная точка</b> — медиана пула участников (если опубликована), иначе медиана вакансий (n ≥ ${MIN}), иначе официальная средняя. Вакансии и официальная статистика различаются по определению: предложения vs факт.</li>
       <li><b>Compa-ratio</b> = оклад ÷ середина вилки (или ÷ рынок); полосы 0,95–1,05 «на уровне», &lt;0,80 и &gt;1,20 «значительно ниже/выше».</li></ul></div>
     <div class="card"><h3 style="margin-top:0">AI-маппинг и ограничения</h3><ul style="line-height:1.7;padding-left:18px;margin:0">
       <li>Маппинг — локальный алгоритм (синонимы RU/EN → основы слов → TF-IDF по словам и триграммам → косинусная близость), не внешняя нейросеть: детерминированный, объяснимый, данные не покидают браузер.</li>
@@ -26,7 +27,7 @@ function renderMeth() {
       <li>Налоговые параметры ${TAXP.year}: МРП ${TAXP.mrp}, МЗП ${TAXP.mzp}, ОПВР ${TAXP.opvr * 100}%, СО ${TAXP.so * 100}%, ООСМС ${TAXP.oosms * 100}%, СН ${TAXP.sn * 100}%. Проверьте с бухгалтерией перед бюджетированием.</li></ul></div></div>`;
 }
 
-const MODS = {bench: renderBench, map: renderMap, snap: renderSnap, range: renderRange, fot: renderFot, meth: renderMeth};
+const MODS = {bench: renderBench, map: renderMap, snap: renderSnap, pool: renderPool, range: renderRange, fot: renderFot, meth: renderMeth};
 const WITH_FILTERS = new Set(['bench', 'snap']);
 function switchMod(m) {
   S.mod = m;

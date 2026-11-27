@@ -76,6 +76,8 @@ def connect(path: Path) -> sqlite3.Connection:
     con = sqlite3.connect(str(path))
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    from .pool.schema import SCHEMA as POOL_SCHEMA      # participant pool (kept apart from vacancy data)
+    con.executescript(POOL_SCHEMA)
     return con
 
 

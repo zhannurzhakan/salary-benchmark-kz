@@ -31,6 +31,15 @@ const ONAT = OFF.nat.map(r => ({per: r[0], avg: r[1], med: r[2]}));
 const OFF_YEARS = META.occupation_years || [];
 const ALL_PROF = 'Все профессии (в среднем)';
 
+/* ---------- participant pool: only cells that passed the publication rule (>= min_orgs organisations) ---------- */
+const POOL = DATA.pool ? DATA.pool.cells.map(r => Object.fromEntries(DATA.pool.fields.map((f, i) => [f, r[i]]))) : [];
+const POOL_ON = !!DATA.pool;
+function poolFor(role, level, metric = 'salary') {   // role x level if published, else the role overall
+  if (!role) return null;
+  return POOL.find(c => c.dim === 'role_level' && c.role === role && c.level === level && c.metric === metric)
+      || POOL.find(c => c.dim === 'role' && c.role === role && c.metric === metric) || null;
+}
+
 /* ---------- statistics (same formula as sbench/stats.py: linear interpolation) ---------- */
 function pct(sorted, p) {
   const n = sorted.length; if (!n) return null;

@@ -6,6 +6,7 @@ Payload layout (dictionary-coded to keep the file small):
   vac   [month,source,area,role,title,level,industry,region,experience,from,to,mid,[benefit idx]] (indexes; -1 = n/a)
   off   official stat.gov.kz data: professions, profession x industry, national, profession x region, quarterly series
   map   synonyms used by the title mapper (same file the Python mapper uses)
+  pool  participant-pool aggregates: published cells only (null when built without --pool)
   meta  build date, demo flag, tax parameters, source freshness
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ from . import mapper, tax, taxonomy
 from .normalize import BENEFITS
 
 DASH = Path(__file__).with_name("dashboard")
-JS_ORDER = ["core.js", "benchmark.js", "mapping.js", "snapshots.js", "calc.js", "fot.js", "app.js"]
+JS_ORDER = ["core.js", "benchmark.js", "mapping.js", "snapshots.js", "calc.js", "fot.js", "pool.js", "app.js"]
 
 
 class Dict:
@@ -40,7 +41,7 @@ def _round(v):
     return None if v is None else round(v)
 
 
-def build_payload(cfg, con, demo=False):
+def build_payload(cfg, con, demo=False, pool=None):
     cats = taxonomy.categories()
     D = {k: Dict() for k in ("source", "month", "title", "level", "experience", "benefit")}
     D["area"], D["role"] = Dict(cats), Dict()
@@ -99,7 +100,7 @@ def build_payload(cfg, con, demo=False):
     pers = sorted({r["year"] * 10 + r["quarter"] for r in rows if r["dataset"] == "industry_period" and r["quarter"]})
     meta = {
         "built": date.today().isoformat(), "demo": demo, "min_sample": cfg["min_sample"],
-        "tax": tax.params(cfg), "fresh": fresh,
+        "tax": tax.params(cfg), "fresh": fresh, "pool_min_orgs": cfg["pool"]["min_orgs"],
         "stat_latest": pers[-1] if pers else None,
         "occupation_years": sorted({r["year"] for r in rows if r["dataset"].startswith("occupation")}),
     }
@@ -108,14 +109,25 @@ def build_payload(cfg, con, demo=False):
         "roles": [[r, D["area"].add(home.get(r, "Другое"))] for r in sorted(home)],
     }
     syn = json.loads((Path(__file__).with_name("data") / "synonyms.json").read_text(encoding="utf-8"))
-    return {"meta": meta, "cat": catalog, "dict": {k: v.items for k, v in D.items()}, "vac": vac, "off": off, "map": syn}
+    return {"meta": meta, "cat": catalog, "dict": {k: v.items for k, v in D.items()}, "vac": vac, "off": off, "map": syn,
+            "pool": _pool_payload(cfg, pool)}
 
 
-def build(cfg, con, out, demo=False):
+def _pool_payload(cfg, cells):
+    """Participant-pool aggregates for the dashboard. `cells` must already be PUBLIC cells (pool.report.public_cells):
+    published only, public fields only. Re-checked here so a caller cannot leak an unpublished cell by mistake."""
+    if cells is None:
+        return None
+    from .pool.report import AGG_FIELDS
+    keep = [c for c in cells if c.get("n_orgs", 0) >= cfg["pool"]["min_orgs"]]
+    return {"fields": AGG_FIELDS, "cells": [[c.get(k) for k in AGG_FIELDS] for c in keep], "min_orgs": cfg["pool"]["min_orgs"]}
+
+
+def build(cfg, con, out, demo=False, pool=None):
     from .records import renormalize
     if not demo:
         renormalize(con, cfg)
-    payload = build_payload(cfg, con, demo)
+    payload = build_payload(cfg, con, demo, pool)
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     js = "\n".join((DASH / f).read_text(encoding="utf-8") for f in JS_ORDER).replace("/*__DATA__*/null", data)
     html = (DASH / "index.html").read_text(encoding="utf-8").replace("/*__JS__*/", js)

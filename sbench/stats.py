@@ -54,6 +54,49 @@ def benefit_prevalence(rows):
     return {"n": n, "share": {k: v / n for k, v in sorted(cnt.items(), key=lambda kv: -kv[1])} if n else {}}
 
 
+def weighted_percentile(values, weights, p):
+    """Percentile of the sample in which every value is repeated `weight` times (PERCENTILE.INC on the expanded
+    sample, without expanding it). With equal integer weights it equals percentile()."""
+    items = sorted((float(v), float(w)) for v, w in zip(values, weights) if w and w > 0)
+    if not items:
+        return None
+    total = sum(w for _, w in items)
+    k = max(0.0, (total - 1) * p / 100.0)
+
+    def at(i):
+        acc = 0.0
+        for v, w in items:
+            acc += w
+            if i < acc:
+                return v
+        return items[-1][0]
+    f = int(k)
+    c = f + 1 if f + 1 < total else f
+    return at(f) + (at(c) - at(f)) * (k - f)
+
+
+def cap_weights(weights, max_share):
+    """Cap every weight at `max_share` of the resulting total (water-filling), so no participant dominates.
+    Returns None when impossible (fewer than 1/max_share positive weights)."""
+    w = [float(x) for x in weights]
+    n = sum(1 for x in w if x > 0)
+    if n == 0:
+        return []
+    if n * max_share < 1 - 1e-12:
+        return None
+    if max(w) <= max_share * sum(w) + 1e-9:
+        return w
+    order = sorted(w, reverse=True)
+    for k in range(1, n):
+        denom = 1 - k * max_share
+        if denom <= 1e-12:
+            break
+        cap = max_share * sum(order[k:]) / denom
+        if order[k] <= cap + 1e-9 and cap <= order[k - 1] + 1e-9:
+            return [min(x, cap) for x in w]
+    return [1.0 if x > 0 else 0.0 for x in w]
+
+
 def compa_ratio(salary, market_median):
     """Compa-ratio = actual pay / market reference (P50). 1.00 = paid at market."""
     return salary / market_median if market_median else None

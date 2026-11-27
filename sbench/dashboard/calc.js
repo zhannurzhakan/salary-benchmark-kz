@@ -24,6 +24,7 @@ const CALC = {title: '', m: null, mk: null, opt: 'p50', custom: null, pos: 100, 
 
 function marketOptions() {
   const o = [];
+  if (CALC.mk?.pool) { const p = CALC.mk.pool; o.push(['pp50', `Медиана пула участников, ${p.n_orgs} орг.`, p.median], ['pp25', 'P25 пула', p.p25], ['pp75', 'P75 пула', p.p75]); }
   if (CALC.mk?.vac?.ok) { const v = CALC.mk.vac; o.push(['p50', `Медиана вакансий (P50), n=${v.n}`, v.med], ['p25', 'P25 вакансий', v.p25], ['p75', 'P75 вакансий', v.p75]); }
   if (CALC.mk?.off) o.push(['off', `Официальная средняя, ${CALC.mk.off.y} (${CALC.mk.off.kind})`, CALC.mk.off.v]);
   if (S.ref) o.push(['ref', `Из бенчмаркинга: ${S.ref.label}`, S.ref.value]);
@@ -79,7 +80,7 @@ function calcMapTitle() {
   const m = CALC.m;
   $('#cInfo').innerHTML = `Роль: <b>${esc(m.role || 'не определена')}</b> · область: ${esc(m.area)} · уровень: ${esc(m.level)} · уверенность: <span class="pill ${m.conf === 'высокая' ? 'p-ok' : m.conf === 'средняя' ? 'p-mid' : 'p-low'}">${m.conf}</span>` +
     (m.prof[0] ? `<br>Ближайшая официальная профессия: ${esc(m.prof[0].name)}` : '') + (m.conf === 'низкая' ? '<br><span class="dn">Роль определена ненадёжно — введите рыночную точку вручную.</span>' : '');
-  CALC.opt = 'p50'; drawOpts(); calcOut();
+  CALC.opt = CALC.mk?.pool ? 'pp50' : 'p50'; drawOpts(); calcOut();
 }
 function drawOpts() {
   const o = marketOptions(), host = $('#cOpts'); marketValue();
